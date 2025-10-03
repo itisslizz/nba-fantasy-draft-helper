@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NBA Fantasy Draft Helper</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🏀 NBA Fantasy Draft Helper</h1>
+            <p class="subtitle">Auction Values & Player Analysis</p>
+        </header>
+
+        <div class="controls">
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="Search players..." />
+            </div>
+            
+            <div class="filters">
+                <select id="teamFilter">
+                    <option value="all">All Teams</option>
+                </select>
+                
+                <select id="positionFilter">
+                    <option value="all">All Positions</option>
+                </select>
+                
+                <div class="value-range">
+                    <label>Value Range:</label>
+                    <input type="number" id="minValue" placeholder="Min $" step="0.1" />
+                    <input type="number" id="maxValue" placeholder="Max $" step="0.1" />
+                </div>
+                
+                <button id="clearFilters">Clear Filters</button>
+                
+                <div class="taken-controls">
+                    <button id="showTaken" class="toggle-btn">Show Taken</button>
+                    <button id="clearTaken">Clear All Taken</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="stats-bar">
+            <div class="stat">
+                <span class="stat-label">Players Shown:</span>
+                <span id="playerCount">0</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Avg Value:</span>
+                <span id="avgValue">$0.00</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Total Value:</span>
+                <span id="totalValue">$0.00</span>
+            </div>
+            <div class="stat">
+                <span class="stat-label">Taken Players:</span>
+                <span id="takenCount">0</span>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <table id="playersTable">
+                <thead>
+                    <tr>
+                        <th data-sort="Rank" class="sortable">Rank <span class="sort-arrow"></span></th>
+                        <th data-sort="Player" class="sortable">Player <span class="sort-arrow"></span></th>
+                        <th data-sort="Position" class="sortable">Pos <span class="sort-arrow"></span></th>
+                        <th data-sort="Team" class="sortable">Team <span class="sort-arrow"></span></th>
+                        <th data-sort="GP" class="sortable">GP <span class="sort-arrow"></span></th>
+                        <th data-sort="MPG" class="sortable">MPG <span class="sort-arrow"></span></th>
+                        <th data-sort="Valued_At" class="sortable">Valued At <span class="sort-arrow"></span></th>
+                        <th data-sort="Yahoo_AVG" class="sortable">Yahoo AVG <span class="sort-arrow"></span></th>
+                        <th data-sort="ESPN_AVG" class="sortable">ESPN AVG <span class="sort-arrow"></span></th>
+                        <th data-sort="ESPN_Diff" class="sortable">ESPN Diff <span class="sort-arrow"></span></th>
+                        <th data-sort="Blend_AVG" class="sortable">Blend AVG <span class="sort-arrow"></span></th>
+                    </tr>
+                </thead>
+                <tbody id="playersTableBody">
+                    <!-- Data will be loaded here -->
+                </tbody>
+            </table>
+        </div>
+
+        <div class="loading" id="loading">
+            Loading players...
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

@@ -10,11 +10,16 @@ const PORT = 3000;
 app.use(express.static('public'));
 
 // In-memory storage for CSV data
-let playersData = [];
+let datasets = {
+    auction: [],
+    salary_cap: [],
+    combined: [],
+    projections: []
+};
 
-// Load CSV data on server start
-function loadCSVData() {
-    playersData = [];
+// Load auction values data
+function loadAuctionData() {
+    datasets.auction = [];
     fs.createReadStream('nba_auction_values.csv')
         .pipe(csv())
         .on('data', (row) => {
@@ -32,16 +37,105 @@ function loadCSVData() {
             row.ESPN_Diff = row.Valued_At - row.ESPN_AVG;
             row.Yahoo_Diff = row.Valued_At - row.Yahoo_AVG;
             
-            playersData.push(row);
+            datasets.auction.push(row);
         })
         .on('end', () => {
-            console.log(`Loaded ${playersData.length} players from CSV`);
+            console.log(`Loaded ${datasets.auction.length} auction players from CSV`);
         });
+}
+
+// Load ESPN salary cap data
+function loadSalaryCapData() {
+    datasets.salary_cap = [];
+    fs.createReadStream('espn_salary_cap_players.csv')
+        .pipe(csv())
+        .on('data', (row) => {
+            // Convert numeric fields
+            row.Rank = parseInt(row.Rank) || 0;
+            row.Salary = parseInt(row.Salary) || 0;
+            row.GP = parseInt(row.GP) || 0;
+            row.MIN = parseFloat(row.MIN) || 0;
+            row.FG_PCT = parseFloat(row.FG_PCT) || 0;
+            row.FT_PCT = parseFloat(row.FT_PCT) || 0;
+            row.TPM = parseFloat(row.TPM) || 0;
+            row.REB = parseFloat(row.REB) || 0;
+            row.AST = parseFloat(row.AST) || 0;
+            row.A_TO = parseFloat(row.A_TO) || 0;
+            row.STL = parseFloat(row.STL) || 0;
+            row.BLK = parseFloat(row.BLK) || 0;
+            row.TO = parseFloat(row.TO) || 0;
+            row.PTS = parseFloat(row.PTS) || 0;
+            
+            datasets.salary_cap.push(row);
+        })
+        .on('end', () => {
+            console.log(`Loaded ${datasets.salary_cap.length} salary cap players from CSV`);
+        });
+}
+
+// Load combined data
+function loadCombinedData() {
+    datasets.combined = [];
+    fs.createReadStream('combined_nba_data.csv')
+        .pipe(csv())
+        .on('data', (row) => {
+            // Convert numeric fields
+            row.Rank = parseInt(row.Rank) || 0;
+            row.GP = parseInt(row.GP) || 0;
+            row.MPG = parseFloat(row.MPG) || 0;
+            row.Valued_At = parseFloat(row.Valued_At) || 0;
+            row.ESPN_AVG = parseFloat(row.ESPN_AVG) || 0;
+            row.Salary = parseInt(row.Salary) || 0;
+            row.Salary_Diff = parseFloat(row.Salary_Diff) || 0;
+            
+            datasets.combined.push(row);
+        })
+        .on('end', () => {
+            console.log(`Loaded ${datasets.combined.length} combined players from CSV`);
+        });
+}
+
+// Load projections data
+function loadProjectionsData() {
+    datasets.projections = [];
+    fs.createReadStream('projections_data.csv')
+        .pipe(csv())
+        .on('data', (row) => {
+            // Convert numeric fields
+            row.Rank = parseInt(row.Rank) || 0;
+            row.ADP = parseFloat(row.ADP) || 0;
+            row.GP = parseInt(row.GP) || 0;
+            row.MPG = parseFloat(row.MPG) || 0;
+            row.FG_PCT = parseFloat(row.FG_PCT) || 0;
+            row.FT_PCT = parseFloat(row.FT_PCT) || 0;
+            row.TPM = parseFloat(row.TPM) || 0;
+            row.PTS = parseFloat(row.PTS) || 0;
+            row.TREB = parseFloat(row.TREB) || 0;
+            row.AST = parseFloat(row.AST) || 0;
+            row.STL = parseFloat(row.STL) || 0;
+            row.BLK = parseFloat(row.BLK) || 0;
+            row.TO = parseFloat(row.TO) || 0;
+            row.TOTAL = parseFloat(row.TOTAL) || 0;
+            
+            datasets.projections.push(row);
+        })
+        .on('end', () => {
+            console.log(`Loaded ${datasets.projections.length} projections players from CSV`);
+        });
+}
+
+// Load all CSV data on server start
+function loadCSVData() {
+    loadAuctionData();
+    loadSalaryCapData();
+    loadCombinedData();
+    loadProjectionsData();
 }
 
 // API endpoint to get all players
 app.get('/api/players', (req, res) => {
     const { 
+        dataset = 'auction',
         team, 
         position, 
         minValue, 
@@ -51,6 +145,8 @@ app.get('/api/players', (req, res) => {
         search 
     } = req.query;
     
+    // Get the appropriate dataset
+    const playersData = datasets[dataset] || datasets.auction;
     let filteredData = [...playersData];
     
     // Apply filters
@@ -65,14 +161,23 @@ app.get('/api/players', (req, res) => {
     }
     
     if (minValue) {
+        let valueField = 'Valued_At';
+        if (dataset === 'salary_cap') valueField = 'Salary';
+        else if (dataset === 'combined') valueField = 'Valued_At';
+        else if (dataset === 'projections') valueField = 'TOTAL';
+        
         filteredData = filteredData.filter(player => 
-            player.Valued_At >= parseFloat(minValue)
+            player[valueField] >= parseFloat(minValue)
         );
     }
     
     if (maxValue) {
+        let valueField = 'Valued_At';
+        if (dataset === 'salary_cap') valueField = 'Salary';
+        else if (dataset === 'combined') valueField = 'Valued_At';
+        else if (dataset === 'projections') valueField = 'TOTAL';
         filteredData = filteredData.filter(player => 
-            player.Valued_At <= parseFloat(maxValue)
+            player[valueField] <= parseFloat(maxValue)
         );
     }
     
@@ -107,17 +212,48 @@ app.get('/api/players', (req, res) => {
 
 // API endpoint to get unique teams
 app.get('/api/teams', (req, res) => {
+    const { dataset = 'auction' } = req.query;
+    const playersData = datasets[dataset] || datasets.auction;
     const teams = [...new Set(playersData.map(player => player.Team))].sort();
     res.json(teams);
 });
 
 // API endpoint to get unique positions
 app.get('/api/positions', (req, res) => {
+    const { dataset = 'auction' } = req.query;
+    const playersData = datasets[dataset] || datasets.auction;
     const allPositions = playersData.flatMap(player => 
         player.Position.split(',').map(pos => pos.trim())
     );
     const uniquePositions = [...new Set(allPositions)].sort();
     res.json(uniquePositions);
+});
+
+// API endpoint to get available datasets
+app.get('/api/datasets', (req, res) => {
+    const datasetInfo = {
+        auction: {
+            name: 'Auction Values',
+            count: datasets.auction.length,
+            description: 'Player auction values and projections'
+        },
+        salary_cap: {
+            name: 'ESPN Salary Cap',
+            count: datasets.salary_cap.length,
+            description: 'ESPN salary cap draft list with projections'
+        },
+        combined: {
+            name: 'Combined Dataset',
+            count: datasets.combined.length,
+            description: 'Merged auction values and ESPN salary data with analysis'
+        },
+        projections: {
+            name: 'Season Projections',
+            count: datasets.projections.length,
+            description: 'Fantasy basketball rest-of-season projections and rankings'
+        }
+    };
+    res.json(datasetInfo);
 });
 
 // Serve the main HTML page

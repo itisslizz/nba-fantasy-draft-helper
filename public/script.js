@@ -5,6 +5,7 @@ class NBADraftHelper {
         this.currentSort = { field: 'Rank', order: 'asc' };
         this.takenPlayers = new Set(); // Track taken players by name
         this.showTaken = true; // Show taken players by default
+        this.currentDataset = 'auction'; // Default dataset
         
         this.initializeElements();
         this.attachEventListeners();
@@ -13,6 +14,7 @@ class NBADraftHelper {
 
     initializeElements() {
         this.searchInput = document.getElementById('searchInput');
+        this.datasetFilter = document.getElementById('datasetFilter');
         this.teamFilter = document.getElementById('teamFilter');
         this.positionFilter = document.getElementById('positionFilter');
         this.minValueInput = document.getElementById('minValue');
@@ -32,6 +34,9 @@ class NBADraftHelper {
     attachEventListeners() {
         // Search functionality
         this.searchInput.addEventListener('input', () => this.filterData());
+        
+        // Dataset selection
+        this.datasetFilter.addEventListener('change', () => this.changeDataset());
         
         // Filter dropdowns
         this.teamFilter.addEventListener('change', () => this.filterData());
@@ -76,6 +81,88 @@ class NBADraftHelper {
         this.clearTakenBtn.addEventListener('click', () => this.clearAllTaken());
     }
 
+    async changeDataset() {
+        this.currentDataset = this.datasetFilter.value;
+        console.log(`Switching to dataset: ${this.currentDataset}`);
+        
+        // Clear taken players when switching datasets
+        this.takenPlayers.clear();
+        this.saveTakenPlayers();
+        
+        await this.loadData();
+        this.updateTableHeaders();
+    }
+    
+    updateTableHeaders() {
+        const thead = this.playersTable.querySelector('thead tr');
+        
+        if (this.currentDataset === 'salary_cap') {
+            thead.innerHTML = `
+                <th data-sort="Rank" class="sortable">Rank <span class="sort-arrow"></span></th>
+                <th data-sort="Player" class="sortable">Player <span class="sort-arrow"></span></th>
+                <th data-sort="Position" class="sortable">Pos <span class="sort-arrow"></span></th>
+                <th data-sort="Team" class="sortable">Team <span class="sort-arrow"></span></th>
+                <th data-sort="Salary" class="sortable">Salary <span class="sort-arrow"></span></th>
+                <th data-sort="GP" class="sortable">GP <span class="sort-arrow"></span></th>
+                <th data-sort="MIN" class="sortable">MIN <span class="sort-arrow"></span></th>
+                <th data-sort="FG_PCT" class="sortable">FG% <span class="sort-arrow"></span></th>
+                <th data-sort="FT_PCT" class="sortable">FT% <span class="sort-arrow"></span></th>
+                <th data-sort="TPM" class="sortable">3PM <span class="sort-arrow"></span></th>
+                <th data-sort="REB" class="sortable">REB <span class="sort-arrow"></span></th>
+                <th data-sort="AST" class="sortable">AST <span class="sort-arrow"></span></th>
+                <th data-sort="STL" class="sortable">STL <span class="sort-arrow"></span></th>
+                <th data-sort="BLK" class="sortable">BLK <span class="sort-arrow"></span></th>
+                <th data-sort="PTS" class="sortable">PTS <span class="sort-arrow"></span></th>
+            `;
+        } else if (this.currentDataset === 'combined') {
+            thead.innerHTML = `
+                <th data-sort="Rank" class="sortable">Rank <span class="sort-arrow"></span></th>
+                <th data-sort="Player" class="sortable">Player <span class="sort-arrow"></span></th>
+                <th data-sort="Position" class="sortable">Pos <span class="sort-arrow"></span></th>
+                <th data-sort="Team" class="sortable">Team <span class="sort-arrow"></span></th>
+                <th data-sort="GP" class="sortable">GP <span class="sort-arrow"></span></th>
+                <th data-sort="MPG" class="sortable">MPG <span class="sort-arrow"></span></th>
+                <th data-sort="Valued_At" class="sortable">Valued At <span class="sort-arrow"></span></th>
+                <th data-sort="ESPN_AVG" class="sortable">ESPN AVG <span class="sort-arrow"></span></th>
+                <th data-sort="Salary" class="sortable">Salary <span class="sort-arrow"></span></th>
+                <th data-sort="Salary_Diff" class="sortable">Salary Diff <span class="sort-arrow"></span></th>
+            `;
+        } else if (this.currentDataset === 'projections') {
+            thead.innerHTML = `
+                <th data-sort="Rank" class="sortable">Rank <span class="sort-arrow"></span></th>
+                <th data-sort="Player" class="sortable">Player <span class="sort-arrow"></span></th>
+                <th data-sort="Position" class="sortable">Pos <span class="sort-arrow"></span></th>
+                <th data-sort="Team" class="sortable">Team <span class="sort-arrow"></span></th>
+                <th data-sort="GP" class="sortable">GP <span class="sort-arrow"></span></th>
+                <th data-sort="MPG" class="sortable">MPG <span class="sort-arrow"></span></th>
+                <th data-sort="FG_PCT" class="sortable">FG% <span class="sort-arrow"></span></th>
+                <th data-sort="FT_PCT" class="sortable">FT% <span class="sort-arrow"></span></th>
+                <th data-sort="TPM" class="sortable">3PM <span class="sort-arrow"></span></th>
+                <th data-sort="PTS" class="sortable">PTS <span class="sort-arrow"></span></th>
+                <th data-sort="TREB" class="sortable">REB <span class="sort-arrow"></span></th>
+                <th data-sort="AST" class="sortable">AST <span class="sort-arrow"></span></th>
+                <th data-sort="STL" class="sortable">STL <span class="sort-arrow"></span></th>
+                <th data-sort="BLK" class="sortable">BLK <span class="sort-arrow"></span></th>
+                <th data-sort="TO" class="sortable">TO <span class="sort-arrow"></span></th>
+                <th data-sort="TOTAL" class="sortable">Total <span class="sort-arrow"></span></th>
+            `;
+        } else {
+            thead.innerHTML = `
+                <th data-sort="Rank" class="sortable">Rank <span class="sort-arrow"></span></th>
+                <th data-sort="Player" class="sortable">Player <span class="sort-arrow"></span></th>
+                <th data-sort="Position" class="sortable">Pos <span class="sort-arrow"></span></th>
+                <th data-sort="Team" class="sortable">Team <span class="sort-arrow"></span></th>
+                <th data-sort="GP" class="sortable">GP <span class="sort-arrow"></span></th>
+                <th data-sort="MPG" class="sortable">MPG <span class="sort-arrow"></span></th>
+                <th data-sort="Valued_At" class="sortable">Valued At <span class="sort-arrow"></span></th>
+                <th data-sort="Yahoo_AVG" class="sortable">Yahoo AVG <span class="sort-arrow"></span></th>
+                <th data-sort="ESPN_AVG" class="sortable">ESPN AVG <span class="sort-arrow"></span></th>
+                <th data-sort="ESPN_Diff" class="sortable">ESPN Diff <span class="sort-arrow"></span></th>
+                <th data-sort="Blend_AVG" class="sortable">Blend AVG <span class="sort-arrow"></span></th>
+            `;
+        }
+    }
+
     async loadData() {
         try {
             this.showLoading(true);
@@ -84,17 +171,17 @@ class NBADraftHelper {
             this.loadTakenPlayers();
             
             // Load players data
-            const playersResponse = await fetch('/api/players');
+            const playersResponse = await fetch(`/api/players?dataset=${this.currentDataset}`);
             this.players = await playersResponse.json();
             this.filteredPlayers = [...this.players];
             
             // Load teams for filter
-            const teamsResponse = await fetch('/api/teams');
+            const teamsResponse = await fetch(`/api/teams?dataset=${this.currentDataset}`);
             const teams = await teamsResponse.json();
             this.populateTeamFilter(teams);
             
             // Load positions for filter
-            const positionsResponse = await fetch('/api/positions');
+            const positionsResponse = await fetch(`/api/positions?dataset=${this.currentDataset}`);
             const positions = await positionsResponse.json();
             this.populatePositionFilter(positions);
             
@@ -142,6 +229,9 @@ class NBADraftHelper {
         if (maxValue !== null) params.append('maxValue', maxValue);
         params.append('sortBy', this.currentSort.field);
         params.append('sortOrder', this.currentSort.order);
+
+        // Add dataset parameter
+        params.append('dataset', this.currentDataset);
 
         try {
             const response = await fetch(`/api/players?${params}`);
@@ -197,26 +287,85 @@ class NBADraftHelper {
                 row.classList.add('taken');
             }
             
-            // Calculate ESPN difference styling
-            const espnDiff = player.ESPN_Diff;
-            const espnDiffClass = espnDiff > 0 ? 'positive-diff' : espnDiff < 0 ? 'negative-diff' : '';
-            const espnDiffText = espnDiff > 0 ? `+$${espnDiff.toFixed(1)}` : `$${espnDiff.toFixed(1)}`;
-            
             const takenBadge = isTaken ? '<span class="taken-badge">TAKEN</span>' : '';
 
-            row.innerHTML = `
-                <td>${player.Rank}</td>
-                <td class="player-name">${player.Player}${takenBadge}</td>
-                <td><span class="position">${player.Position}</span></td>
-                <td class="team">${player.Team}</td>
-                <td>${player.GP}</td>
-                <td>${player.MPG.toFixed(1)}</td>
-                <td class="value">$${player.Valued_At.toFixed(1)}</td>
-                <td class="value">$${player.Yahoo_AVG.toFixed(1)}</td>
-                <td class="value">$${player.ESPN_AVG.toFixed(1)}</td>
-                <td class="${espnDiffClass}">${espnDiffText}</td>
-                <td class="value">$${player.Blend_AVG.toFixed(1)}</td>
-            `;
+            if (this.currentDataset === 'salary_cap') {
+                // Render salary cap dataset
+                row.innerHTML = `
+                    <td>${player.Rank}</td>
+                    <td class="player-name">${player.Player}${takenBadge}</td>
+                    <td><span class="position">${player.Position}</span></td>
+                    <td class="team">${player.Team}</td>
+                    <td class="value">$${player.Salary}</td>
+                    <td>${player.GP || '-'}</td>
+                    <td>${player.MIN || '-'}</td>
+                    <td>${player.FG_PCT || '-'}</td>
+                    <td>${player.FT_PCT || '-'}</td>
+                    <td>${player.TPM || '-'}</td>
+                    <td>${player.REB || '-'}</td>
+                    <td>${player.AST || '-'}</td>
+                    <td>${player.STL || '-'}</td>
+                    <td>${player.BLK || '-'}</td>
+                    <td>${player.PTS || '-'}</td>
+                `;
+            } else if (this.currentDataset === 'combined') {
+                // Render combined dataset
+                const salaryDiff = player.Salary_Diff || 0;
+                const salaryDiffClass = salaryDiff > 0 ? 'positive-diff' : salaryDiff < 0 ? 'negative-diff' : '';
+                const salaryDiffText = salaryDiff > 0 ? `+$${salaryDiff.toFixed(1)}` : `$${salaryDiff.toFixed(1)}`;
+                
+                row.innerHTML = `
+                    <td>${player.Rank}</td>
+                    <td class="player-name">${player.Player}${takenBadge}</td>
+                    <td><span class="position">${player.Position}</span></td>
+                    <td class="team">${player.Team}</td>
+                    <td>${player.GP}</td>
+                    <td>${player.MPG.toFixed(1)}</td>
+                    <td class="value">$${player.Valued_At.toFixed(1)}</td>
+                    <td class="value">$${player.ESPN_AVG.toFixed(1)}</td>
+                    <td class="value">$${player.Salary}</td>
+                    <td class="${salaryDiffClass}">${salaryDiffText}</td>
+                `;
+            } else if (this.currentDataset === 'projections') {
+                // Render projections dataset
+                row.innerHTML = `
+                    <td>${player.Rank}</td>
+                    <td class="player-name">${player.Player}${takenBadge}</td>
+                    <td><span class="position">${player.Position}</span></td>
+                    <td class="team">${player.Team}</td>
+                    <td>${player.GP}</td>
+                    <td>${player.MPG}</td>
+                    <td>${player.FG_PCT}</td>
+                    <td>${player.FT_PCT}</td>
+                    <td>${player.TPM}</td>
+                    <td>${player.PTS}</td>
+                    <td>${player.TREB}</td>
+                    <td>${player.AST}</td>
+                    <td>${player.STL}</td>
+                    <td>${player.BLK}</td>
+                    <td>${player.TO}</td>
+                    <td class="value">${player.TOTAL}</td>
+                `;
+            } else {
+                // Render auction values dataset
+                const espnDiff = player.ESPN_Diff;
+                const espnDiffClass = espnDiff > 0 ? 'positive-diff' : espnDiff < 0 ? 'negative-diff' : '';
+                const espnDiffText = espnDiff > 0 ? `+$${espnDiff.toFixed(1)}` : `$${espnDiff.toFixed(1)}`;
+                
+                row.innerHTML = `
+                    <td>${player.Rank}</td>
+                    <td class="player-name">${player.Player}${takenBadge}</td>
+                    <td><span class="position">${player.Position}</span></td>
+                    <td class="team">${player.Team}</td>
+                    <td>${player.GP}</td>
+                    <td>${player.MPG.toFixed(1)}</td>
+                    <td class="value">$${player.Valued_At.toFixed(1)}</td>
+                    <td class="value">$${player.Yahoo_AVG.toFixed(1)}</td>
+                    <td class="value">$${player.ESPN_AVG.toFixed(1)}</td>
+                    <td class="${espnDiffClass}">${espnDiffText}</td>
+                    <td class="value">$${player.Blend_AVG.toFixed(1)}</td>
+                `;
+            }
 
             this.playersTableBody.appendChild(row);
         });
